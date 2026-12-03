@@ -1,24 +1,23 @@
 {
-  "name": "node-js",
+  "name": "pharmawave-backend",
   "version": "1.0.0",
   "engines": {
-  "node": "24.12.0"
-},
-  "description": "",
+    "node": ">=18.0.0 <21.0.0"
+  },
+  "description": "PharmaWave backend — Node.js + Express + MySQL2",
   "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "echo \"No tests configured\" && exit 0"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
-    "body-parse": "^0.1.0",
     "body-parser": "^2.2.2",
+    "cloudinary": "^2.6.1",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",

@@ -127,6 +127,29 @@ app.get("/", (req, res) => {
     res.sendFile(path.join(__dirname, "../front end", "index.html"));
 });
 
+// ==========================================
+// HEALTH CHECK & DB STATUS ENDPOINTS
+// ==========================================
+app.get("/health", (req, res) => {
+    res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
+app.get("/api/db/status", async (req, res) => {
+    if (!pool) {
+        return res.status(503).json({ connected: false, message: "Database pool not initialized." });
+    }
+    try {
+        const [rows] = await pool.query("SELECT 1 AS ping");
+        if (rows && rows[0] && rows[0].ping === 1) {
+            return res.json({ connected: true, message: "Database connection healthy." });
+        }
+        return res.status(503).json({ connected: false, message: "Unexpected response from database." });
+    } catch (err) {
+        console.error("DB health check failed:", err.message);
+        return res.status(503).json({ connected: false, message: "Database connection failed: " + err.message });
+    }
+});
+
 let pool;
 
 async function ensureColumn(table, column, definition) {
@@ -151,15 +174,28 @@ async function initDB() {
             pool = mysql.createPool(connectionString);
             console.log("Connected to MySQL pool via Connection String");
         } else {
+            // Build SSL config — required for TiDB Cloud (and harmless for plain MySQL).
+            // TiDB Cloud uses a self-signed CA; rejectUnauthorized is intentionally false
+            // so the cert chain is accepted without installing the CA cert file.
+            const sslConfig = process.env.DB_SSL === 'false'
+                ? false
+                : { minVersion: 'TLSv1.2', rejectUnauthorized: false };
+
             pool = mysql.createPool({
                 host: dbHost || "localhost",
                 user: process.env.DB_USER || "root",
-                password: process.env.DB_PASSWORD || "anjanbaira09@db",
+                // No fallback password — must be set via environment variable in production.
+                password: process.env.DB_PASSWORD,
                 database: process.env.DB_NAME || "pharma",
-                port: process.env.DB_PORT || 3306,
+                port: Number(process.env.DB_PORT) || 3306,
+                ssl: sslConfig,
                 waitForConnections: true,
                 connectionLimit: 10,
-                queueLimit: 0
+                queueLimit: 0,
+                // Reconnect on lost connections
+                enableKeepAlive: true,
+                keepAliveInitialDelay: 10000,
+                connectTimeout: 20000
             });
             console.log("Connected to MySQL pool via individual variables");
         }
@@ -193,6 +229,7 @@ async function initDB() {
             image_url VARCHAR(500),
             description TEXT,
             stock INT DEFAULT 100,
+            mfg_date DATE,
             expiry_date DATE,
             prescription_required BOOLEAN DEFAULT FALSE,
             manufacturer VARCHAR(255),
@@ -290,6 +327,7 @@ async function initDB() {
             ['products', 'discount', 'DECIMAL(10, 2) DEFAULT 0.00'],
             ['products', 'min_stock', 'INT DEFAULT 10'],
             ['products', 'is_active', 'BOOLEAN DEFAULT TRUE'],
+            ['products', 'mfg_date', 'DATE'],
             ['products', 'expiry_date', 'DATE'],
             ['orders', 'order_number', 'VARCHAR(50) UNIQUE'],
             ['orders', 'subtotal', 'DECIMAL(10, 2) DEFAULT 0.00'],
