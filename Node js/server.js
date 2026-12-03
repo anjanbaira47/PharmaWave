@@ -2653,19 +2653,23 @@ app.post("/api/subscriptions", authenticateToken, async (req, res) => {
     });
 });
 
-// Start server
+// Start server — always starts the HTTP listener regardless of DB state.
+// If the database is unavailable, API routes return 503 via the pool guard middleware.
+// This ensures Render keeps the deployment live even when DB credentials are not yet configured.
 const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+    console.log(`PharmaWave server listening on port ${PORT}`);
+});
+
+// Initialise the database connection pool in the background after the server is already listening.
 initDB().then(() => {
-    server.listen(PORT, () => {
-        console.log(`Server running on port ${PORT}`);
-    });
-}).catch(async () => {
+    console.log('Database initialised successfully.');
+}).catch(async (err) => {
+    console.error('Database initialisation failed — API routes will return 503 until DB is configured:', err.message);
     if (pool) {
-        try {
-            await pool.end();
-        } catch (err) {
-            console.error("Failed to close database pool after initialization failure:", err);
-        }
+        try { await pool.end(); } catch (e) { /* ignore close errors */ }
+        pool = null;
     }
-    process.exitCode = 1;
+    // Do NOT exit — the server stays up serving the frontend and health endpoints.
+    // Fix the DB credentials in Render environment variables to restore full functionality.
 });
