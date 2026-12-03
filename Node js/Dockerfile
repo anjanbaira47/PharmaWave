@@ -8,8 +8,8 @@ WORKDIR /app
 # Copy package files first for better layer caching
 COPY package*.json ./
 
-# Install production dependencies only
-RUN npm ci --omit=dev
+# Install dependencies (npm install is used instead of ci to handle lock file drift)
+RUN npm install --omit=dev
 
 # Copy source code
 COPY . .
